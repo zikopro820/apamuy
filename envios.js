@@ -129,10 +129,11 @@ async function paginaEnviar() {
     if (!E.tocado || !E.precio) E.precio = sug; $("#ePr").value = E.precio; $("#eSug").textContent = km == null ? `Mínimo ${S(TE().minimo)}` : `Sugerido ${S(sug)} · mínimo ${S(TE().minimo)}`;
     E.km = km; E.inter = !!inter; E.co = co; E.cd = cd; guardarBor();
   };
-  let MO = null, MD = null;
-  mapaPin($("#mO"), E.origen, q => { E.origen = { ...(E.origen || {}), ...q }; calc(); }, { txt: "A", color: "#E63946" }).then(m => MO = m);
-  mapaPin($("#mD"), E.destino, q => { E.destino = { ...(E.destino || {}), ...q }; calc(); }, { txt: "B", color: "#1A1430" }).then(m => MD = m);
-  if (!E.origen) ubicar(q => { MO?.mover(q); }, true);
+  let MO = null, MD = null, GPS0 = null;
+  const cB = CIUDAD.get(), iniB = E.origen && E.origen.lat != null ? E.origen : centroDe(cB.dep, cB.prov);
+  mapaPin($("#mO"), E.origen, q => { E.origen = { ...(E.origen || {}), ...q }; MD?.sugerir(q); calc(); }, { txt: "A", color: "#E63946", inicio: centroDe(cB.dep, cB.prov) }).then(m => { MO = m; if (GPS0) m.mover(GPS0); });
+  mapaPin($("#mD"), E.destino, q => { E.destino = { ...(E.destino || {}), ...q }; calc(); }, { txt: "B", color: "#1A1430", inicio: iniB }).then(m => { MD = m; if (E.origen && E.origen.lat != null) m.sugerir(E.origen); });
+  if (!E.origen) ubicar(q => { if (MO) MO.mover(q); else GPS0 = q; }, true);   // si el GPS llega antes que el mapa, se aplica al cargar
   $("#gpsO").onclick = () => { toast("Buscando tu ubicación…"); ubicar(q => { MO?.mover(q); toast(q.prec > 150 ? "Ubicación aproximada: mueve el pin al punto exacto" : "Ubicación encontrada"); }); };
   box.addEventListener("click", e => { const b = e.target.closest("[data-od]"); if (!b) return; const d = ds[+b.dataset.od]; E.origen = { ...d }; $("#oTx").value = d.texto; $("#oRf").value = d.referencia || ""; MO?.mover(d); });
   F.addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (!b) return; E.tocado = true; E.precio = Math.max(TE().minimo, r2((+$("#ePr").value || 0) + +b.dataset.st)); $("#ePr").value = E.precio; guardarBor(); });

@@ -36,11 +36,13 @@ async function paginaTaxi() {
     if (!E.tocado || !E.precio) E.precio = sug; $("#tPr").value = E.precio; $("#tSug").textContent = km == null ? `Mínimo ${S(T.minimo)}` : `Sugerido ${S(sug)} · ${km.toFixed(1)} km`;
     E.km = km; E.inter = !!inter; E.co = co; E.cd = cd; guardarBor();
   };
-  let MO = null, MD = null;
-  mapaPin($("#tO"), E.origen, q => { E.origen = { ...(E.origen || {}), ...q }; calc(); }, { txt: "A", color: "#E63946" }).then(m => MO = m);
-  mapaPin($("#tD"), E.destino, q => { E.destino = { ...(E.destino || {}), ...q }; calc(); }, { txt: "B", color: "#1A1430" }).then(m => MD = m);
+  let MO = null, MD = null, GPS0 = null;
+  // B empieza donde está A (o en el centro de la ciudad elegida), no siempre en Cusco; y sigue a A hasta que marquen su destino
+  const cB = CIUDAD.get(), iniB = E.origen && E.origen.lat != null ? E.origen : centroDe(cB.dep, cB.prov);
+  mapaPin($("#tO"), E.origen, q => { E.origen = { ...(E.origen || {}), ...q }; MD?.sugerir(q); calc(); }, { txt: "A", color: "#E63946", inicio: centroDe(cB.dep, cB.prov) }).then(m => { MO = m; if (GPS0) m.mover(GPS0); });
+  mapaPin($("#tD"), E.destino, q => { E.destino = { ...(E.destino || {}), ...q }; calc(); }, { txt: "B", color: "#1A1430", inicio: iniB }).then(m => { MD = m; if (E.origen && E.origen.lat != null) m.sugerir(E.origen); });
   // Por defecto lo recogemos donde está (GPS)
-  if (!E.origen) ubicar(q => { MO?.mover(q); }, true);
+  if (!E.origen) ubicar(q => { if (MO) MO.mover(q); else GPS0 = q; }, true);   // si el GPS llega antes que el mapa, se aplica al cargar
   $("#gpsT").onclick = () => { toast("Buscando tu ubicación…"); ubicar(q => { MO?.mover(q); toast("Ubicación encontrada"); }); };
   box.addEventListener("click", e => { const o = e.target.closest("[data-od]"), d0 = e.target.closest("[data-dd]");
     if (o) { const d = ds[+o.dataset.od]; E.origen = { ...d }; $("#tOTx").value = d.texto; $("#tORf").value = d.referencia || ""; MO?.mover(d); }

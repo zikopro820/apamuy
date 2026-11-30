@@ -348,14 +348,18 @@ const pinIcono = (L, color, txt) => L.divIcon({ className: "am-pin", html: `<spa
 // Mapa con un pin que se puede mover. onMover({lat,lng}) cada vez que cambia.
 async function mapaPin(el, pos, onMover, opts = {}) {
   let L; try { L = await cargarLeaflet(); } catch (e) { mapaFallo(el, () => mapaPin(el, pos, onMover, opts)); return null; }
-  const p = pos && pos.lat != null ? pos : CONF.centro;
-  const m = L.map(el, { zoomControl: true, attributionControl: true }).setView([p.lat, p.lng], pos && pos.lat != null ? 17 : 14);
+  // Sin punto marcado: empieza en opts.inicio (ej. el punto A o el centro de la ciudad elegida); si no, en el centro de config
+  const tiene = pos && pos.lat != null, ini = opts.inicio && opts.inicio.lat != null ? opts.inicio : CONF.centro, p = tiene ? pos : ini;
+  let tocado = !!tiene;
+  const m = L.map(el, { zoomControl: true, attributionControl: true }).setView([p.lat, p.lng], tiene ? 17 : opts.inicio && opts.inicio.lat != null ? 15 : 14);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
   const mk = L.marker([p.lat, p.lng], { draggable: !opts.fijo, icon: pinIcono(L, opts.color || "#E63946", opts.txt || "") }).addTo(m);
-  const avisar = () => { const ll = mk.getLatLng(); onMover && onMover({ lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }); };
+  const avisar = () => { tocado = true; const ll = mk.getLatLng(); onMover && onMover({ lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }); };
   if (!opts.fijo) { mk.on("dragend", avisar); m.on("click", e => { mk.setLatLng(e.latlng); avisar(); }); }
   setTimeout(() => m.invalidateSize(), 200);
-  return { mapa: m, marcador: mk, mover(q) { mk.setLatLng([q.lat, q.lng]); m.setView([q.lat, q.lng], 17); avisar(); } };
+  return { mapa: m, marcador: mk, mover(q) { mk.setLatLng([q.lat, q.lng]); m.setView([q.lat, q.lng], 17); avisar(); },
+    // Lleva la vista (y el pin) cerca de q SIN marcarlo como elegido. No hace nada si la persona ya marcó su punto.
+    sugerir(q) { if (tocado || !q || q.lat == null) return; mk.setLatLng([q.lat, q.lng]); m.setView([q.lat, q.lng], 15); } };
 }
 // Mapa de seguimiento con varios puntos: [{lat,lng,color,txt}]
 async function mapaPuntos(el, puntos) {
