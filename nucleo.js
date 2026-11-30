@@ -291,7 +291,7 @@ function tiempoEst(n, km) {
 const anillosDe = rubro => envioGrande(rubro || "comida") ? [10, 25] : [5, 10];
 const PASO_ANILLO = 3 * 60e3;
 // Hasta dónde llega el aviso ahora mismo (Infinity = toda la provincia)
-function radioAviso(o, ahora = Date.now()) { const an = o.anillos || [5, 10], t = new Date(o.creado || o.buscadoEn || 0).getTime(), i = Math.floor(Math.max(0, ahora - t) / PASO_ANILLO); return i < an.length ? an[i] : Infinity; }
+function radioAviso(o, ahora = Date.now()) { const an = o.anillos || [5, 10], t = new Date(o.creado || o.buscadoEn || 0).getTime(), i = Math.floor(Math.max(0, ahora - t) / (o.tipo === "taxi" ? 60e3 : PASO_ANILLO)); /* taxi: se amplía cada minuto */ return i < an.length ? an[i] : Infinity; }
 
 /* ---------- Precio antes (descuento) y estrellas de los negocios ---------- */
 // -20% si el negocio puso «precio antes» mayor al precio actual
@@ -441,7 +441,8 @@ const mudTxt = e => [MUD[e.carga]?.[0], e.ayudantes ? `${e.ayudantes} ayudante${
 const fechaMud = iso => new Date(iso).toLocaleString("es-PE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 // Comisión de Apamuy por una entrega del repartidor. Mudanza: gratis el primer mes de cada conductor de carga, luego el %.
 function comEntrega(p, rep, pctGeneral) {
-  const monto = +(p.tipo === "mudanza" ? p.precio : (p.envio ?? p.precio)) || 0;
+  const monto = +(p.tipo === "mudanza" || p.tipo === "taxi" ? p.precio : (p.envio ?? p.precio)) || 0;
+  if (p.tipo === "taxi") return monto * (+TAXI_CONF().comision || 0) / 100;
   if (p.tipo !== "mudanza") return monto * (+pctGeneral || 0) / 100;
   const m = MUD_CONF(), ini = rep && (rep.cargaDesde || rep.aprobado), dia = p.dia || isoD(p.entregado || p.creado || new Date());
   if (ini && dia < addD(isoD(ini), m.gratisDias)) return 0;
@@ -456,7 +457,13 @@ const EST_E = { buscando: ["Buscando repartidor", "warn"], asignado: ["Repartido
 // Precio sugerido (solo guía: el cliente decide). Redondeado a 0.50 y nunca menos del mínimo.
 function sugerirEnvio(km, tam, e = CONF.envio) { if (km == null) return e.minimo; const v = (e.base + Math.max(0, km - 1) * e.porKm) * (tam === "grande" ? e.factorGrande : 1); return Math.max(e.minimo, Math.ceil(v * 2) / 2); }
 // ¿Un repartidor puede llevar este envío? Grande = solo carro. Bici: hasta 15 km y en la misma ciudad.
-const puedeEnvio = (en, veh) => en.tipo === "mudanza" ? esCarga(veh)
+/* ---------- 🏍️ Taxi en moto lineal: solo en las provincias que activa el admin, con mototaxistas aprobados ---------- */
+const TAXI_CONF = () => ({ activo: false, provs: [], minimo: 3, base: 3, porKm: 1, comision: 10, maxKm: 30, ...(CONF.taxi || {}) });
+const taxiEn = prov => { const t = TAXI_CONF(); return !!t.activo && (t.provs || []).includes(prov); };
+function sugerirTaxi(km) { const t = TAXI_CONF(); if (km == null) return t.minimo; return Math.max(t.minimo, Math.ceil((t.base + Math.max(0, km - 1) * t.porKm) * 2) / 2); }
+const puedeTaxi = r => !!r && r.vehiculo === "moto" && r.taxi === "aprobado" && r.taxiOn !== false;
+const TAXI_EST = { pendiente: ["En revisión", "warn"], aprobado: ["Aprobado", "ok"], rechazado: ["Por corregir", "bad"], suspendido: ["Suspendido", "bad"] };
+const puedeEnvio = (en, veh, rep) => en.tipo === "taxi" ? puedeTaxi(rep || { vehiculo: veh }) : en.tipo === "mudanza" ? esCarga(veh)
   : (en.tamano !== "grande" || veh === "carro" || esCarga(veh)) && (veh !== "bici" || (!en.interprov && (en.km || 0) <= 15));
 // Estrellas del repartidor: ★ 4.8 (12)
 const promEstrellas = r => r && r.estrellasN ? Math.round(r.estrellasSum / r.estrellasN * 10) / 10 : null;
