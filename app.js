@@ -141,9 +141,11 @@ async function paginaInicio() {
   if (W.anuncio) { $("#anuncio").hidden = false; $("#anuncio").textContent = W.anuncio; }
   const [ns, banners] = await Promise.all([negociosCiudad(), W.mostrarBanners && !rid ? rapido("banners", () => DB.list("banners"), () => repintarInicio()).catch(() => []) : []]);
   const R = rid ? rubroDe(rid) : null;
-  // Rubros con imagen
+  // Rubros con imagen: solo los que tienen negocios activos en la ciudad del cliente (o «mostrar siempre»), y nunca los ocultos en su provincia
+  const kc = provKey(c.dep, c.prov), RV = RUBROS.filter(r => !(r.ocultoEn || []).includes(kc) && (r.siempre || ns.some(n => (n.rubro || "comida") === r.id)));
+  $("#rubros").hidden = !rid && !RV.length;
   $("#rubros").innerHTML = rid ? `<div class="rb-h"><a href="./" class="btn btn-light btn-sm">← Inicio</a>${R.imagen ? `<img src="${esc(imgUrl(R.imagen))}" alt="">` : ""}<h1>${esc(R.nombre)}</h1></div>${R.aviso ? `<p class="aviso">${esc(R.aviso)}</p>` : ""}`
-    : RUBROS.map(r => `<a class="rb" href="./?r=${encodeURIComponent(r.id)}" style="--rb:${esc(r.color || "#FFF1E6")}">${r.imagen ? `<img src="${esc(imgUrl(r.imagen))}" alt="" loading="lazy">` : ""}<span>${esc(r.nombre)}</span></a>`).join("");
+    : RV.map(r => `<a class="rb" href="./?r=${encodeURIComponent(r.id)}" style="--rb:${esc(r.color || "#FFF1E6")}">${r.imagen ? `<img src="${esc(imgUrl(r.imagen))}" alt="" loading="lazy">` : ""}<span>${esc(r.nombre)}</span></a>`).join("");
   // Banners de la ciudad
   const bs = banners.filter(b => b.activo !== false && (!b.prov || b.prov === provKey(c.dep, c.prov))).sort((a, b) => (a.orden ?? 9) - (b.orden ?? 9));
   // Banners: la imagen llena todo el banner y el botón va adentro, abajo a la derecha. Sin imagen: estilo de color (como antes)
