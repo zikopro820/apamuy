@@ -38,7 +38,10 @@ async function fb() {
   // Solo lo necesario para arrancar (base de datos + sesión). Las fotos (Storage) se cargan cuando se usan.
   const [app, fs, au] = await Promise.all(["app", "firestore", "auth"].map(m => import(base + `firebase-${m}.js`)));
   const a = app.getApps().length ? app.getApp() : app.initializeApp(CFG);
-  FBX = { app: a, fs, au, db: fs.getFirestore(a), auth: au.getAuth(a) }; return FBX;
+  // ⚡ Copia de los datos en el celular (IndexedDB): al abrir se ve lo último al instante y luego se actualiza.
+  //    Si el celular no lo permite (modo incógnito, etc.), funciona igual que antes, solo en memoria.
+  let db; try { db = typeof indexedDB !== "undefined" ? fs.initializeFirestore(a, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }) : fs.getFirestore(a); } catch (e) { db = fs.getFirestore(a); }
+  FBX = { app: a, fs, au, db, auth: au.getAuth(a) }; return FBX;
 }
 let FBST = null;
 const errConsulta = (e, que = "ese número") => { const c = String(e && e.code || ""); return c.includes("not-found") ? `No encontramos ${que}. Revisa el número.` : c.includes("resource-exhausted") ? "Hiciste muchas consultas hoy. Escríbelo a mano." : c.includes("invalid-argument") ? (e.message || "Revisa el número.") : c.includes("unauthenticated") ? "Vuelve a entrar con tu cuenta de Google." : "No se pudo consultar ahora. Puedes escribirlo a mano."; };
@@ -86,6 +89,13 @@ const DB = {
   async get(col, id) {
     if (DEMO) { const v = (LDB.get()[col] || {})[id]; return v ? { ...v, id } : null; }
     const { fs, db } = await fb(), x = await fs.getDoc(fs.doc(db, col, id)); return x.exists() ? { ...x.data(), id: x.id } : null;
+  },
+  // ⚡ Leer primero la copia del celular (instantáneo) y, por detrás, la del servidor. alNuevo(x) recibe la versión del servidor.
+  async getRapido(col, id, alNuevo) {
+    if (DEMO) return DB.get(col, id);
+    const { fs, db } = await fb(), ref = fs.doc(db, col, id), srv = DB.get(col, id);
+    try { const x = await fs.getDocFromCache(ref); if (x.exists()) { srv.then(v => v && alNuevo && alNuevo(v)).catch(() => {}); return { ...x.data(), id: x.id }; } } catch (e) {}
+    return srv;
   },
   async set(col, id, data, merge = true) { return DB.batch([{ op: "set", col, id, data, merge }]); },
   async del(col, id) { return DB.batch([{ op: "del", col, id }]); },
@@ -335,6 +345,10 @@ function estaAbierto(n) {
 
 /* ---------- Mapas (OpenStreetMap, gratis) ---------- */
 // Leaflet 1.9.4 va dentro de cada web (carpeta lib/): el mapa no depende de servidores externos
+/* Capa del mapa: un solo lugar para cambiar de proveedor más adelante (Stadia, Mapbox…).
+   crossOrigin permite guardar los cuadritos en el celular (sw.js) y que carguen al instante la próxima vez. */
+const MAPA_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const capaMapa = L => L.tileLayer(MAPA_URL, { maxZoom: 19, attribution: "© OpenStreetMap", crossOrigin: "anonymous" });
 const LEAF = "lib/leaflet", LEAF_CDN = "https://unpkg.com/leaflet@1.9.4/dist/leaflet";
 async function cargarLeaflet() {   // (no se llama «leaflet»: la librería pisa window.leaflet al cargar)
   if (window.L && window.L.map) return window.L;
@@ -352,7 +366,7 @@ async function mapaPin(el, pos, onMover, opts = {}) {
   const tiene = pos && pos.lat != null, ini = opts.inicio && opts.inicio.lat != null ? opts.inicio : CONF.centro, p = tiene ? pos : ini;
   let tocado = !!tiene;
   const m = L.map(el, { zoomControl: true, attributionControl: true }).setView([p.lat, p.lng], tiene ? 17 : opts.inicio && opts.inicio.lat != null ? 15 : 14);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+  capaMapa(L).addTo(m);
   const mk = L.marker([p.lat, p.lng], { draggable: !opts.fijo, icon: pinIcono(L, opts.color || "#E63946", opts.txt || "") }).addTo(m);
   const avisar = () => { tocado = true; const ll = mk.getLatLng(); onMover && onMover({ lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }); };
   if (!opts.fijo) { mk.on("dragend", avisar); m.on("click", e => { mk.setLatLng(e.latlng); avisar(); }); }
@@ -365,7 +379,7 @@ async function mapaPin(el, pos, onMover, opts = {}) {
 async function mapaPuntos(el, puntos) {
   let L; try { L = await cargarLeaflet(); } catch (e) { console.warn("mapa", e); mapaFallo(el, () => mapaPuntos(el, puntos)); return null; }
   el.innerHTML = "";
-  const m = L.map(el, { zoomControl: false }); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+  const m = L.map(el, { zoomControl: false }); capaMapa(L).addTo(m);
   const capa = L.layerGroup().addTo(m);
   const pintar = ps => { capa.clearLayers(); const ok = ps.filter(x => x && x.lat != null); ok.forEach(x => { const mk = L.marker([x.lat, x.lng], { icon: x.html ? L.divIcon({ className: "am-mk", html: x.html, iconSize: x.tam || [60, 60], iconAnchor: x.ancla || [30, 30] }) : pinIcono(L, x.color, x.txt), zIndexOffset: x.z || 0 }).addTo(capa); if (x.click) mk.on("click", x.click); });
     if (ok.length > 1) m.fitBounds(ok.map(x => [x.lat, x.lng]), { padding: [50, 50], maxZoom: 16 }); else if (ok[0]) m.setView([ok[0].lat, ok[0].lng], 15); };

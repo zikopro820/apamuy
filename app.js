@@ -644,7 +644,7 @@ if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) $$(".js-i
   let iniciado = false;
   Sesion.alCambiar(async u => {
     if (iniciado) { if ((u && u.uid) !== (YO && YO.uid)) location.reload(); return; }   // entró o salió: recargar con la nueva sesión (un aviso repetido de la misma cuenta no recarga)
-    iniciado = true; YO = u; PERFIL = u ? await DB.get("usuarios", u.uid).catch(() => null) : null;
+    iniciado = true; YO = u; PERFIL = u ? await DB.getRapido("usuarios", u.uid, p => { PERFIL = p; }).catch(() => null) : null;
     if (u && !PERFIL) PERFIL = { nombre: u.nombre, email: u.email, direcciones: [] };
     const dirNueva = u && !DIR.get() && PERFIL.direcciones?.length; if (dirNueva) store.set("am_dir", PERFIL.direcciones[0]);
     if (u && window.Notification?.permission === "granted") activarAvisos("web", true);
