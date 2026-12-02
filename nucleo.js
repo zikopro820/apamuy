@@ -477,6 +477,20 @@ const EST_E = { buscando: ["Buscando repartidor", "warn"], asignado: ["Repartido
 function sugerirEnvio(km, tam, e = CONF.envio) { if (km == null) return e.minimo; const v = (e.base + Math.max(0, km - 1) * e.porKm) * (tam === "grande" ? e.factorGrande : 1); return Math.max(e.minimo, Math.ceil(v * 2) / 2); }
 // ¿Un repartidor puede llevar este envío? Sobre y paquete pequeño: moto y bici (bici hasta 15 km y en la misma ciudad).
 // Paquete grande: carro y camioneta. Mudanza: camioneta y camión. Taxi: moto aprobada.
+/* ---------- 🔥 Combos exclusivos y ⚡ ofertas del día ----------
+   p.exclusivo: «Solo en Apamuy». p.oferta = { dias: [0..6] (0 = domingo, hora de Lima), precio }: ese día se cobra el precio de oferta. */
+const DIAS_S = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const diaSemanaLima = (t = Date.now()) => new Date(t - 5 * 3600e3).getUTCDay();
+const ofertaHoy = p => !!(p && p.oferta && +p.oferta.precio > 0 && +p.oferta.precio < +p.precio && (p.oferta.dias || []).includes(diaSemanaLima()));
+// El producto con el precio de hoy (si hoy tiene oferta, el precio normal pasa a «antes» y se cobra el de oferta)
+const conOferta = p => ofertaHoy(p) ? { ...p, precioAntes: +p.precio, precio: +p.oferta.precio, ofHoy: true } : p;
+const diasTxt = ds => (ds || []).length === 7 ? "Todos los días" : [1, 2, 3, 4, 5, 6, 0].filter(x => (ds || []).includes(x)).map(x => DIAS_S[x].slice(0, 3)).join(", ");
+
+/* ---------- 🎁 Sorteos (uno por ciudad; 1 boleto por pedido, taxi, envío o mudanza entregado) ---------- */
+const nombreCorto = n => { const p = String(n || "").trim().split(/\s+/); return p[0] ? p[0] + (p[1] ? " " + p[1][0].toUpperCase() + "." : "") : "Cliente"; };
+const numBoleto = n => "#" + String(n || 0).padStart(4, "0");
+const fechaSorteo = iso => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+
 /* ---------- 🏍️ Taxi en moto lineal: solo en las provincias que activa el admin, con mototaxistas aprobados ---------- */
 const TAXI_CONF = () => ({ activo: false, provs: [], minimo: 3, base: 3, porKm: 1, comision: 10, maxKm: 30, ...(CONF.taxi || {}) });
 const taxiEn = prov => { const t = TAXI_CONF(); return !!t.activo && (t.provs || []).includes(prov); };

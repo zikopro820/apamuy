@@ -124,7 +124,7 @@ async function negociosCiudad() {
 // Productos destacados (⭐) de los negocios de la ciudad. Se guardan 5 min para gastar pocas lecturas.
 async function destacadosCiudad(ns) {
   const c = CIUDAD.get(), k = provKey(c.dep, c.prov), g = MEM.get("dest_" + k);
-  const traer = async () => { const l = (await Promise.all(ns.slice(0, 30).map(n => DB.list(`negocios/${n.id}/productos`, ["destacado", "==", true]).then(ps => ps.filter(p => p.activo !== false && !p.agotado).slice(0, 4)
+  const traer = async () => { const l = (await Promise.all(ns.slice(0, 30).map(n => DB.list(`negocios/${n.id}/productos`, ["destacado", "==", true]).then(ps => ps.filter(p => p.activo !== false && !p.agotado).slice(0, 4).map(conOferta)
     .map(p => ({ id: p.id, nombre: p.nombre, precio: p.precio, precioAntes: p.precioAntes || null, foto: p.foto || "", neg: n.id, negNombre: n.nombre, rubro: n.rubro || "comida", estrellasSum: n.estrellasSum || 0, estrellasN: n.estrellasN || 0 }))).catch(() => [])))).flat(); MEM.set("dest_" + k, l); return l; };
   // Se actualizan como máximo cada 5 min (cuestan lecturas); mientras tanto se muestran los guardados
   if (!DEMO && g !== undefined) { const t = (JSON.parse(localStorage.getItem("am_c_dest_" + k) || "{}").t) || 0; if (Date.now() - t > 300000) traer().then(l => { if (JSON.stringify(l) !== JSON.stringify(g)) repintarInicio(); }).catch(() => {}); return g; }
@@ -199,6 +199,7 @@ async function paginaInicio() {
     $(".js-ciudad2")?.addEventListener("click", () => elegirCiudad());
   };
   window.recalcular = pintar; pintar();
+  window.pintarPromosInicio && pintarPromosInicio(ns, rid).catch(e => console.error("promos", e));   // 🔥 combos · ⚡ ofertas · 🎁 sorteo
   if (W.mostrarDestacados) destacadosCiudad(ns).then(l => { dest = l; pintar(); }).catch(() => {});
   $("#tipos").onclick = e => { const b = e.target.closest("[data-tipo]"); if (b) { FILTRO.tipo = b.dataset.tipo; pintar(); } };
   $("#buscar").oninput = e => { FILTRO.q = e.target.value; pintar(); };
@@ -240,7 +241,7 @@ async function paginaNegocio() {
   if (params.get("qr")) contarQR(NEG.id);
   if (typeof iniciarMesa === "function") setTimeout(iniciarMesa, 0);
   [CATS, PRODS] = await Promise.all([DB.list(`negocios/${id}/categorias`), DB.list(`negocios/${id}/productos`)]);
-  CATS.sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)); PRODS = PRODS.filter(p => p.activo !== false).sort((a, b) => (a.orden ?? 999) - (b.orden ?? 999));
+  CATS.sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)); PRODS = PRODS.filter(p => p.activo !== false).map(conOferta).sort((a, b) => (a.orden ?? 999) - (b.orden ?? 999));   // ⚡ con oferta del día, ya con el precio de hoy
   const RB = rubroDe(NEG.rubro || "comida"), SERV = RB.modo === "servicios"; window.SERV = SERV;
   if (RB.mayorEdad && !sessionStorage.getItem("am_18")) confirmar18();
   const ab = estaAbierto(NEG), d = DIR.get(), km = d ? distanciaKm(NEG.ubic, d) : null, c = NEG.delivery === false ? null : costoNeg(NEG, km);
@@ -252,7 +253,7 @@ async function paginaNegocio() {
   const cats = CATS.filter(k => PRODS.some(p => p.cat === k.id)), dest = PRODS.filter(p => p.destacado && !p.agotado);
   $("#chips").innerHTML = (dest.length ? `<a href="#c-dest" class="chip on">⭐ Favoritos</a>` : "") + cats.map(k => `<a href="#c-${esc(k.id)}" class="chip">${esc(k.nombre)}</a>`).join("");
   const card = p => `<article class="card ${p.agotado ? "agot" : ""}"><button type="button" class="card-b" data-p="${esc(p.id)}" ${p.agotado || !ab ? "disabled" : ""} aria-label="${esc(p.nombre)}">
-    <div class="card-img">${fotoP(p)}${p.agotado ? `<span class="tag-ag">Agotado</span>` : dtoDe(p) ? `<span class="tag-dto">-${dtoDe(p)}%</span>` : p.destacado ? `<span class="tag-st">⭐ Favorito</span>` : ""}</div>
+    <div class="card-img">${fotoP(p)}${p.agotado ? `<span class="tag-ag">Agotado</span>` : p.ofHoy ? `<span class="tag-of">⚡ Oferta de hoy</span>` : dtoDe(p) ? `<span class="tag-dto">-${dtoDe(p)}%</span>` : p.destacado ? `<span class="tag-st">⭐ Favorito</span>` : ""}${p.exclusivo && !p.agotado ? `<span class="tag-ex">🔥 Solo en Apamuy</span>` : ""}</div>
     <div class="card-t"><h3>${esc(p.nombre)}</h3><p>${esc(p.desc || "")}</p><div class="card-f">${precioHTML(p, SERV)}${p.agotado || !ab ? "" : SERV ? `<span class="add sol">Solicitar</span>` : `<span class="add">+</span>`}</div></div></button></article>`;
   box.innerHTML = (ab ? "" : `<div class="aviso">🔒 Ahora está cerrado. Puedes ver la carta y pedir desde las ${esc(NEG.abre)}.</div>`)
     + (dest.length ? `<section class="sec" id="c-dest"><h2>⭐ Favoritos</h2><div class="grid">${dest.map(card).join("")}</div></section>` : "")
@@ -266,7 +267,7 @@ function abrirProducto(id) {
   const p = PRODS.find(x => x.id === id); if (!p || p.agotado) return;
   const grupos = p.opciones || [], extras = p.extrasGratis ? (NEG.extrasGratis || []) : [];
   const h = hoja(`<button class="x" data-cerrar aria-label="Cerrar">×</button><div class="hp-img">${fotoP(p)}</div>
-    <form class="hp" id="hpF" novalidate><h2>${esc(p.nombre)}</h2><p class="muted">${esc(p.desc || "")}</p><div class="hp-pr">${precioHTML(p)}</div>
+    <form class="hp" id="hpF" novalidate>${p.exclusivo || p.ofHoy ? `<div class="hp-tags">${p.exclusivo ? `<span class="tag-ex">🔥 Solo en Apamuy</span>` : ""}${p.ofHoy ? `<span class="tag-of">⚡ Oferta de hoy · ${esc(DIAS_S[diaSemanaLima()])}</span>` : ""}</div>` : ""}<h2>${esc(p.nombre)}</h2><p class="muted">${esc(p.desc || "")}</p><div class="hp-pr">${precioHTML(p)}</div>
       ${grupos.map((g, gi) => `<fieldset class="op" data-g="${gi}"><legend>${esc(g.titulo)} ${g.req ? `<em>Obligatorio</em>` : `<small>Opcional</small>`}</legend>
         ${(g.items || []).map((it, ii) => `<label class="op-i"><input type="${g.tipo === "varios" ? "checkbox" : "radio"}" name="g${gi}" value="${ii}" ${g.tipo !== "varios" && g.req && ii === 0 ? "checked" : ""}><span>${esc(it.n)}</span>${+it.p ? `<b>+ ${S(it.p)}</b>` : ""}</label>`).join("")}</fieldset>`).join("")}
       ${extras.length ? `<fieldset class="op"><legend>Extras gratis <small>Elige los que quieras</small></legend><div class="cremas">${extras.map(c => `<label class="cr"><input type="checkbox" name="extra" value="${esc(c)}"><span>${esc(c)}</span></label>`).join("")}</div></fieldset>` : ""}
@@ -648,7 +649,7 @@ if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) $$(".js-i
     if (u && !PERFIL) PERFIL = { nombre: u.nombre, email: u.email, direcciones: [] };
     const dirNueva = u && !DIR.get() && PERFIL.direcciones?.length; if (dirNueva) store.set("am_dir", PERFIL.direcciones[0]);
     if (u && window.Notification?.permission === "granted") activarAvisos("web", true);
-    encabezado(); if (dirNueva && portada) portada.then(() => window.recalcular && window.recalcular()); paginaNegocio(); paginaPedido(); paginaMisPedidos(); paginaPerfil(); paginaEliminar(); paginaEnviar(); window.paginaMudanza && paginaMudanza(); window.paginaTaxi && paginaTaxi(); paginaEnvio(); paginaRastreo(); paginaLibro(); window.paginaBuscar && paginaBuscar();
+    encabezado(); if (dirNueva && portada) portada.then(() => window.recalcular && window.recalcular()); paginaNegocio(); paginaPedido(); paginaMisPedidos(); paginaPerfil(); paginaEliminar(); paginaEnviar(); window.paginaMudanza && paginaMudanza(); window.paginaTaxi && paginaTaxi(); window.paginaSorteo && paginaSorteo(); paginaEnvio(); paginaRastreo(); paginaLibro(); window.paginaBuscar && paginaBuscar();
     $$(".js-reparto").forEach(a => a.href = AP.reparto || "https://reparto.apamuy.app");
     $$(".js-anio").forEach(e => e.textContent = new Date().getFullYear());
     if (u && store.get("am_seguir", 0)) { store.del("am_seguir"); if (CART.cuenta()) abrirCarrito(); }
