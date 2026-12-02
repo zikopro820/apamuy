@@ -8,7 +8,7 @@ A) FIREBASE (proyecto apamuy-faf7a)
  2. Authentication → Usuarios → Agregar usuario:  admin@apamuy.com  + una contraseña segura.
     ¡Hazlo YA, antes de publicar! Así nadie más puede crear esa cuenta.
  3. Firestore Database → (ya creada en southamerica-east1) → Reglas → pega firestore.rules → Publicar.
- 4. Storage → (región US-EAST1) → Reglas → pega storage.rules → Publicar.
+ 4. Storage → (región US-EAST1) → Reglas → pega storage.rules → Publicar..
 
 B) GITHUB PAGES
  - Repo apamuy        → sube TODO el ZIP apamuy.zip        → Settings → Pages → main / root.
