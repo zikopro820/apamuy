@@ -597,10 +597,10 @@ button.ck-row:hover { border-color: #d9cfc0; background: #fffdf9; }
 /* 🎁 Sorteo de la semana (Inicio) */
 .sorteo-h { display: flex; align-items: stretch; position: relative; overflow: hidden; border-radius: 22px; margin: 4px 0 14px; padding: 16px; min-height: 150px; text-decoration: none; color: #fff;
   background: radial-gradient(120% 120% at 90% 100%, #5B1730, #1A1430 70%); box-shadow: 0 10px 26px rgba(26,20,48,.25); }
-.sorteo-h .sh-t { position: relative; z-index: 1; display: grid; gap: 4px; align-content: start; max-width: 68%; }
+.sorteo-h .sh-t { position: relative; z-index: 1; display: grid; gap: 4px; align-content: start; max-width: 60%; }
 .sorteo-h small { font: 800 .7rem var(--f); letter-spacing: 2px; color: #FFD15C; } .sorteo-h b { font: 700 1.35rem/1.1 var(--fd); } .sorteo-h span { font-size: .84rem; opacity: .9; }
 .sorteo-h .sh-c { justify-self: start; margin-top: 8px; background: #FFD15C; color: #1A1430; font: 800 .82rem var(--f); padding: 8px 14px; border-radius: 99px; opacity: 1; }
-.sorteo-h .sh-i { position: absolute; right: -6px; bottom: 0; width: 46%; height: 100%; object-fit: contain; object-position: bottom right; filter: drop-shadow(0 10px 14px rgba(0,0,0,.5)); }
+.sorteo-h .sh-i { position: absolute; right: 4px; bottom: 6px; width: 40%; height: calc(100% - 12px); object-fit: contain; object-position: bottom right; filter: drop-shadow(0 10px 14px rgba(0,0,0,.5)); }
 .sorteo-h .sh-e { position: absolute; right: 12px; bottom: 6px; font-size: 4.8rem; filter: drop-shadow(0 8px 12px rgba(0,0,0,.5)); }
 @media (min-width: 900px) { .sorteo-h { min-height: 180px; } .sorteo-h b { font-size: 1.7rem; } }
 

@@ -1,6 +1,6 @@
 /* App instalable: guarda la "cáscara" de la web para que abra al instante (y el mapa ya visto).
    La carta y los pedidos siempre se piden en vivo (Firebase), con copia en el celular. */
-const V = "apamuy-v46";
+const V = "apamuy-v47";
 const CASCARA = ["./", "pedido", "mis-pedidos", "negocio", "perfil", "enviar", "envio", "buscar", "rastreo", "privacidad", "eliminar-cuenta", "terminos", "cookies", "libro-reclamaciones", "legal.js", "styles.css", "app.js", "envios.js", "buscar.js", "mesas.js", "mudanza.js", "mudanza", "taxi.js", "taxi", "promos.js", "sorteo.js", "sorteo", "nucleo.js", "pago.js", "demo.js", "semilla.js", "ubigeo.js", "firebase-config.js", "favicon.svg", "img/icon-192.png", "img/logo-apamuy.png", "manifest.webmanifest", "lib/leaflet.js", "lib/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(CASCARA)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== "apamuy-mapa").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
