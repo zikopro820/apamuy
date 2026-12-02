@@ -454,13 +454,15 @@ function comEntrega(p, rep, pctGeneral) {
 }
 const vehTxt = v => (VEHIC[v] || ["🛵", v || ""]).join(" ");
 // ¿Este repartidor puede llevar esta oferta? todos | carro (envío grande) | moto (envío pequeño de ferretería/taller)
-const puedeLlevar = (oferta, veh) => !oferta.vehiculo || oferta.vehiculo === "todos" || oferta.vehiculo === veh;
+// Pedidos de comida y tiendas: solo moto y bici. Envío grande (ferretería/repuestos): carro y camioneta. «moto»: solo moto.
+const puedeLlevar = (oferta, veh) => oferta.vehiculo === "carro" ? ["carro", "camioneta"].includes(veh) : oferta.vehiculo === "moto" ? veh === "moto" : ["moto", "bici"].includes(veh);
 /* ---------- Envíos de paquetes (el cliente pone el precio, estilo inDrive) ---------- */
-const TAM = { sobre: ["Sobre o documentos", "Cartas, papeles, llaves"], pequeno: ["Paquete pequeño", "Cabe en una mochila"], grande: ["Paquete grande", "Solo en carro: cajas, bultos"] };
+const TAM = { sobre: ["Sobre o documentos", "Cartas, papeles, llaves"], pequeno: ["Paquete pequeño", "Cabe en una mochila"], grande: ["Paquete grande", "En carro o camioneta: cajas, bultos"] };
 const EST_E = { buscando: ["Buscando repartidor", "warn"], asignado: ["Repartidor en camino al recojo", "info"], camino: ["En camino a la entrega", "info"], entregado: ["Entregado", "ok"], cancelado: ["Cancelado", "bad"] };
 // Precio sugerido (solo guía: el cliente decide). Redondeado a 0.50 y nunca menos del mínimo.
 function sugerirEnvio(km, tam, e = CONF.envio) { if (km == null) return e.minimo; const v = (e.base + Math.max(0, km - 1) * e.porKm) * (tam === "grande" ? e.factorGrande : 1); return Math.max(e.minimo, Math.ceil(v * 2) / 2); }
-// ¿Un repartidor puede llevar este envío? Grande = solo carro. Bici: hasta 15 km y en la misma ciudad.
+// ¿Un repartidor puede llevar este envío? Sobre y paquete pequeño: moto y bici (bici hasta 15 km y en la misma ciudad).
+// Paquete grande: carro y camioneta. Mudanza: camioneta y camión. Taxi: moto aprobada.
 /* ---------- 🏍️ Taxi en moto lineal: solo en las provincias que activa el admin, con mototaxistas aprobados ---------- */
 const TAXI_CONF = () => ({ activo: false, provs: [], minimo: 3, base: 3, porKm: 1, comision: 10, maxKm: 30, ...(CONF.taxi || {}) });
 const taxiEn = prov => { const t = TAXI_CONF(); return !!t.activo && (t.provs || []).includes(prov); };
@@ -468,7 +470,7 @@ function sugerirTaxi(km) { const t = TAXI_CONF(); if (km == null) return t.minim
 const puedeTaxi = r => !!r && r.vehiculo === "moto" && r.taxi === "aprobado" && r.taxiOn !== false;
 const TAXI_EST = { pendiente: ["En revisión", "warn"], aprobado: ["Aprobado", "ok"], rechazado: ["Por corregir", "bad"], suspendido: ["Suspendido", "bad"] };
 const puedeEnvio = (en, veh, rep) => en.tipo === "taxi" ? puedeTaxi(rep || { vehiculo: veh }) : en.tipo === "mudanza" ? esCarga(veh)
-  : (en.tamano !== "grande" || veh === "carro" || esCarga(veh)) && (veh !== "bici" || (!en.interprov && (en.km || 0) <= 15));
+  : en.tamano === "grande" ? ["carro", "camioneta"].includes(veh) : veh === "moto" || (veh === "bici" && !en.interprov && (en.km || 0) <= 15);
 // Estrellas del repartidor: ★ 4.8 (12)
 const promEstrellas = r => r && r.estrellasN ? Math.round(r.estrellasSum / r.estrellasN * 10) / 10 : null;
 const estrellasTxt = (prom, n) => prom ? `★ ${prom.toFixed(1)}${n ? ` (${n})` : ""}` : "Nuevo";
