@@ -186,6 +186,7 @@ function textoAvisos(r) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { const d = e.data || {}; if (d.tipo === "aviso") { toast(d.titulo + (d.cuerpo ? " · " + d.cuerpo : "")); window.alAviso && window.alAviso(d); } });
 
 /* ---------- Sesión ---------- */
+const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const Sesion = {
   usuario: null,
   // cb(usuario|null) cada vez que cambia la sesión
@@ -201,6 +202,13 @@ const Sesion = {
   },
   async google() {
     if (DEMO) return Sesion._demo({ uid: "cli-demo", email: "cliente@demo.pe", nombre: "Cliente Demo", foto: "" });
+    // 🍏 iPhone/iPad: Safari borra la sesión al volver de Google (por privacidad), así que ahí usamos la ventanita de Google.
+    //    Debe abrirse en el mismo toque (sin esperar nada antes), por eso usamos Firebase ya cargado (FBX).
+    if (esIOS && FBX) {
+      const { au, auth } = FBX, p = new au.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+      try { return await au.signInWithPopup(auth, p); }
+      catch (e) { if (/popup-closed|cancelled-popup/.test(e.code || "")) return; if (/popup-blocked|operation-not-supported/.test(e.code || "")) throw { code: "auth/ios-popup" }; throw e; }
+    }
     const { au, auth } = await fb(), p = new au.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
     const redirigir = () => { sessionStorage.setItem("am_auth_pend", "1"); return au.signInWithRedirect(auth, p); };
     // En celular o con la app instalada la ventanita emergente falla a menudo: vamos a Google y volvemos en la misma pestaña
@@ -222,7 +230,7 @@ const esAdmin = u => !!u && (AP.admins || []).map(x => x.toLowerCase()).includes
 const errorAuth = e => ({ "auth/invalid-credential": "Correo o contraseña incorrectos.", "auth/wrong-password": "Correo o contraseña incorrectos.", "auth/user-not-found": "No existe una cuenta con ese correo.",
   "auth/email-already-in-use": "Ese correo ya tiene cuenta. Entra con «Ya tengo cuenta».", "auth/weak-password": "La contraseña debe tener al menos 6 caracteres.", "auth/invalid-email": "El correo no es válido.",
   "auth/unauthorized-domain": "Falta autorizar este dominio en Firebase → Authentication → Dominios autorizados.", "auth/too-many-requests": "Demasiados intentos. Espera unos minutos.",
-  "auth/network-request-failed": "Sin conexión a internet. Revisa tu señal e inténtalo de nuevo.", "auth/web-storage-unsupported": "Tu navegador bloquea el inicio de sesión. Ábrelo en Chrome o Safari.",
+  "auth/ios-popup": "El iPhone bloqueó la ventana de Google. Ábrelo en Safari (no dentro de WhatsApp o Facebook), toca otra vez «Continuar con Google» o entra con tu correo.", "auth/network-request-failed": "Sin conexión a internet. Revisa tu señal e inténtalo de nuevo.", "auth/web-storage-unsupported": "Tu navegador bloquea el inicio de sesión. Ábrelo en Chrome o Safari.",
   "auth/internal-error": "Google no respondió. Inténtalo de nuevo en unos segundos.", "auth/operation-not-allowed": "El inicio con Google no está activado en Firebase → Authentication." }[e.code] || ("No se pudo: " + (e.code || e.message)));
 
 /* ---------- Configuración general de la plataforma ---------- */
