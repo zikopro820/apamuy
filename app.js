@@ -215,13 +215,15 @@ async function inicioServicios(c) {
   $$(".js-pie").forEach(e => e.textContent = "Taxi en moto, envíos y mudanzas en tu ciudad.");
   const k = provKey(c.dep, c.prov), tx = taxiEn(k), W = CONF.web;
   const ns = await negociosCiudad().catch(() => []), aux = W.btnAux !== false && ns.some(n => (n.rubro || "comida") === "talleres");
+  // Imagen de cada servicio: la sube el admin en Panel › Ciudades (PNG sin fondo). Sin imagen: el dibujo de siempre.
+  const SI = CONF.servImg || {}, icono = (k, emo) => SI[k] ? `<img src="${esc(SI[k])}" alt="" loading="lazy" onerror="this.replaceWith('${emo}')">` : emo;
   const card = (cls, href, ico, tit, sub, btn) => `<a class="sv-c ${cls}" href="${href}"><span class="sv-ic" aria-hidden="true">${ico}</span><div><b>${tit}</b><small>${sub}</small><em>${btn}</em></div></a>`;
   $("#srvTop").innerHTML = `<section class="sv-hero"><small>${tx ? "🏍️ TAXI · " : ""}📦 ENVÍOS · 🚚 MUDANZAS</small><h1>¿Qué necesitas <span>mover</span> hoy?</h1><p>Conductores verificados de ${esc(c.prov)}. Sigue todo en el mapa.</p></section>
     <div class="sv-w sv-cards">
-      ${tx ? card("t1", "taxi", "🏍️", "Taxi en moto", "Llega rápido y paga lo justo", "Pedir taxi") : ""}
-      ${card("t2", "enviar", "📦", "Enviar paquete", "Sobres y paquetes · tú pones el precio", "Enviar ahora")}
-      ${card("t3", "mudanza", "🚚", "Mudanza", "Camioneta o camión · cotiza gratis", "Cotizar mudanza")}
-      ${aux ? `<a class="sv-aux" href="buscar?t=auxilio"><span aria-hidden="true">🛠️</span><div><b>Auxilio mecánico</b><small>¿Se malogró tu vehículo? Un taller va hasta donde estás</small></div><i aria-hidden="true">→</i></a>` : ""}
+      ${tx ? card("t1", "taxi", icono("taxi", "🏍️"), "Taxi en moto", "Llega rápido y paga lo justo", "Pedir taxi") : ""}
+      ${card("t2", "enviar", icono("envio", "📦"), "Enviar paquete", "Sobres y paquetes · tú pones el precio", "Enviar ahora")}
+      ${card("t3", "mudanza", icono("mudanza", "🚚"), "Mudanza", "Camioneta o camión · cotiza gratis", "Cotizar mudanza")}
+      ${aux ? `<a class="sv-aux" href="buscar?t=auxilio"><span aria-hidden="true">${icono("auxilio", "🛠️")}</span><div><b>Auxilio mecánico</b><small>¿Se malogró tu vehículo? Un taller va hasta donde estás</small></div><i aria-hidden="true">→</i></a>` : ""}
     </div>`;
   const sh = $("#sorteoHome"); if (sh && sh.parentNode !== $("#srvSor")) $("#srvSor").appendChild(sh);
   window.heroSorteo && heroSorteo(k, null).catch(() => {});
