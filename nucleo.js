@@ -251,6 +251,11 @@ function aplicarConfig(c) { c = c || {};
 // alCambiar: si la configuración cambió desde la última visita (se avisa después de mostrar la guardada)
 async function cargarConfig(alCambiar) { return aplicarConfig(await rapido("config", () => DB.get("config", "general").then(c => c || {}), c => { aplicarConfig(c); alCambiar && alCambiar(); })); }
 
+/* ---------- 🏙️ Modo de la ciudad ----------
+   Por defecto cada ciudad es «Solo servicios» (taxi en moto, envíos, mudanzas y auxilio mecánico).
+   El admin marca en el panel (Ciudades) las que son «Completas» (comida, tiendas y todo lo demás): config/general.completas */
+const ciudadCompleta = k => (CONF.completas || []).includes(k);
+
 /* ---------- Rubros (Comida, Farmacia, Talleres…) que crea el admin ---------- */
 let RUBROS = [];
 function aplicarRubros(l, todos) { RUBROS = (l || []).filter(r => todos || r.activo !== false).sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99)); return RUBROS; }

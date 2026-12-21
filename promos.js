@@ -32,16 +32,16 @@ async function pintarPromosInicio(ns, rid) {
 
 // Tarjeta del sorteo de la semana en el Inicio
 async function heroSorteo(k, rid) {
-  const box = $("#sorteoHome"); if (!box) return;
+  const box = $("#sorteoHome"); if (!box) return; const serv = document.documentElement.classList.contains("modo-serv");
   const pintar = async l => {
     const s = sorteoVigente(l), u = !s && sorteoUltimo(l);
     if (rid || CONF.web.btnSorteo === false || (!s && !(u && Date.now() - new Date(u.sorteadoEn || u.fecha).getTime() < 4 * 864e5))) { box.hidden = true; return; }
     const mayor = (s || u).premios?.find(p => p.mayor) || (s || u).premios?.[0] || {};
     if (s) {
-      box.innerHTML = `<div class="sh-t"><small>🎁 SORTEO ${esc(String(s.titulo || "de la semana").toUpperCase())}</small><b>Gana ${esc(mayor.nombre || "premios")}<br>con tus pedidos</b><span>Cada pedido entregado = 1 boleto · ${esc(fechaSorteo(s.fecha))}</span>
+      box.innerHTML = `<div class="sh-t"><small>🎁 SORTEO ${esc(String(s.titulo || "de la semana").toUpperCase())}</small><b>Gana ${esc(mayor.nombre || "premios")}<br>${serv ? "con tus viajes y envíos" : "con tus pedidos"}</b><span>${serv ? "Cada servicio entregado" : "Cada pedido entregado"} = 1 boleto · ${esc(fechaSorteo(s.fecha))}</span>
         <span class="sh-c" id="shC">🎟️ Ver el sorteo</span></div>${mayor.img ? `<img class="sh-i" src="${esc(mayor.img)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sh-e">🎁</span>`}`;
       box.hidden = false;
-      if (YO) { const b = await misBoletos(s); $("#shC", box).textContent = b.length ? `🎟️ Tienes ${b.length} boleto${b.length > 1 ? "s" : ""} · Ver` : "🎟️ Pide y gana tu primer boleto"; }
+      if (YO) { const b = await misBoletos(s); $("#shC", box).textContent = b.length ? `🎟️ Tienes ${b.length} boleto${b.length > 1 ? "s" : ""} · Ver` : serv ? "🎟️ Viaja o envía y gana tu boleto" : "🎟️ Pide y gana tu primer boleto"; }
     } else {
       box.innerHTML = `<div class="sh-t"><small>🏆 YA TENEMOS GANADORES</small><b>Mira quién ganó<br>${esc(mayor.nombre || "el sorteo")}</b><span>${esc(u.titulo || "")} · ${esc(c0prov())}</span><span class="sh-c">🏆 Ver ganadores</span></div>${mayor.img ? `<img class="sh-i" src="${esc(mayor.img)}" alt="" loading="lazy" onerror="this.remove()">` : `<span class="sh-e">🏆</span>`}`;
       box.hidden = false;

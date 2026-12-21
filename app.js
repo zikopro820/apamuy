@@ -137,6 +137,9 @@ const enlaceBanner = b => b.enlace === "panel" ? (AP.panel || "#") : String(b.en
 async function paginaInicio() {
   const box = $("#negocios"); if (!box) return;
   const W = CONF.web, rid = params.get("r"), c = CIUDAD.get();
+  // 🏙️ Ciudad «Solo servicios»: otra portada (taxi, envíos, mudanzas y auxilio)
+  if (!ciudadCompleta(provKey(c.dep, c.prov))) { modoCiudad(); if (rid) return location.replace("./"); return inicioServicios(c); }
+  modoCiudad(); $("#srvHome").hidden = true;
   $("#hTit").textContent = W.titulo; $("#hSub").textContent = W.subtitulo; $("#buscar").placeholder = W.buscador;
   if (W.anuncio) { $("#anuncio").hidden = false; $("#anuncio").textContent = W.anuncio; }
   const [ns, banners] = await Promise.all([negociosCiudad(), W.mostrarBanners && !rid ? rapido("banners", () => DB.list("banners"), () => repintarInicio()).catch(() => []) : []]);
@@ -205,6 +208,29 @@ async function paginaInicio() {
   $("#buscar").oninput = e => { FILTRO.q = e.target.value; pintar(); };
 }
 
+/* ---------- 🏙️ Portada de las ciudades «Solo servicios» ---------- */
+const modoCiudad = () => { const c = CIUDAD.get(), serv = !ciudadCompleta(provKey(c.dep, c.prov)); document.documentElement.classList.toggle("modo-serv", serv); return serv; };
+async function inicioServicios(c) {
+  const box = $("#srvHome"); if (!box) return; box.hidden = false;
+  $$(".js-pie").forEach(e => e.textContent = "Taxi en moto, envíos y mudanzas en tu ciudad.");
+  const k = provKey(c.dep, c.prov), tx = taxiEn(k), W = CONF.web;
+  const ns = await negociosCiudad().catch(() => []), aux = W.btnAux !== false && ns.some(n => (n.rubro || "comida") === "talleres");
+  const card = (cls, href, ico, tit, sub, btn) => `<a class="sv-c ${cls}" href="${href}"><span class="sv-ic" aria-hidden="true">${ico}</span><div><b>${tit}</b><small>${sub}</small><em>${btn}</em></div></a>`;
+  $("#srvTop").innerHTML = `<section class="sv-hero"><small>${tx ? "🏍️ TAXI · " : ""}📦 ENVÍOS · 🚚 MUDANZAS</small><h1>¿Qué necesitas <span>mover</span> hoy?</h1><p>Conductores verificados de ${esc(c.prov)}. Sigue todo en el mapa.</p></section>
+    <div class="sv-w sv-cards">
+      ${tx ? card("t1", "taxi", "🏍️", "Taxi en moto", "Llega rápido y paga lo justo", "Pedir taxi") : ""}
+      ${card("t2", "enviar", "📦", "Enviar paquete", "Sobres y paquetes · tú pones el precio", "Enviar ahora")}
+      ${card("t3", "mudanza", "🚚", "Mudanza", "Camioneta o camión · cotiza gratis", "Cotizar mudanza")}
+      ${aux ? `<a class="sv-aux" href="buscar?t=auxilio"><span aria-hidden="true">🛠️</span><div><b>Auxilio mecánico</b><small>¿Se malogró tu vehículo? Un taller va hasta donde estás</small></div><i aria-hidden="true">→</i></a>` : ""}
+    </div>`;
+  const sh = $("#sorteoHome"); if (sh && sh.parentNode !== $("#srvSor")) $("#srvSor").appendChild(sh);
+  window.heroSorteo && heroSorteo(k, null).catch(() => {});
+  $("#srvBot").innerHTML = `<div class="sv-w"><h2 class="h2">Así de fácil</h2>
+    <div class="sv-pasos"><div><b>1</b><span><strong>Elige el servicio</strong><small>${tx ? "Taxi, envío o mudanza" : "Envío o mudanza"}</small></span></div><div><b>2</b><span><strong>Marca origen y destino</strong><small>En el mapa, en segundos</small></span></div><div><b>3</b><span><strong>Un conductor acepta y llega</strong><small>Lo sigues en vivo hasta el final</small></span></div></div>
+    <div class="sv-ben"><div><span>✅</span><b>Conductores verificados</b>DNI, licencia y SOAT revisados</div><div><span>📍</span><b>En vivo en el mapa</b>Sabes dónde está siempre</div><div><span>💳</span><b>Yape o efectivo</b>Pagas como prefieras</div><div><span>🎟️</span><b>Gana boletos</b>Cada servicio entregado suma</div></div>
+    <a class="sv-rep js-reparto" href="${esc(AP.reparto || "https://reparto.apamuy.app")}"><span aria-hidden="true">🙋</span><div><b>¿Tienes moto, camioneta o camión?</b><small>Gana dinero con Apamuy · regístrate gratis</small></div></a></div>`;
+}
+
 /* Carrusel de banners: puntitos que siguen al deslizar y avance solo cada 5 s (se pausa al tocar) */
 let BN_T = null;
 function iniciarBanners(n) {
@@ -235,6 +261,7 @@ function contarQR(nid) {
 }
 async function paginaNegocio() {
   const box = $("#carta"); if (!box) return; const id = params.get("n");
+  if (modoCiudad()) { box.innerHTML = `<div class="vacio">🚚<h2>En ${esc(CIUDAD.get().prov)} por ahora: taxi, envíos y mudanzas</h2><p class="muted">Muy pronto también comida y tiendas.</p><a class="btn btn-red" href="./">Ver servicios</a></div>`; return; }
   NEG = id ? await DB.get("negocios", id).catch(() => null) : null; window.NEG = NEG;
   if (!NEG || NEG.estado !== "activo" || NEG.bloqueoCobro) { box.innerHTML = `<div class="vacio">😕<h2>Este negocio no está disponible</h2><a class="btn btn-red" href="./">Ver otros negocios</a></div>`; return; }
   document.title = NEG.nombre + " · Apamuy";
@@ -639,7 +666,7 @@ if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) $$(".js-i
 (async () => {
   pintarTabbar(); pintarBadge(); $$(".js-ciudad").forEach(b => b.textContent = CIUDAD.get().prov + " ▾"); pintarDir();
   await Promise.all([cargarConfig(repintarInicio).catch(() => {}), cargarRubros(false, repintarInicio).catch(() => {})]);
-  aplicarTextos();
+  aplicarTextos(); modoCiudad();
   // La portada no necesita la sesión: se muestra ya (con lo guardado de la última visita) mientras se conecta Google
   const portada = $("#negocios") ? paginaInicio() : null;
   let iniciado = false;
